@@ -1,0 +1,13 @@
+[package]
+name = "rats-runtime"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Ciclo de aplicação Ratatui compartilhado pelos backends rats"
+repository = "https://github.com/Rats-Software-Nest/rats-runtime"
+publish = false
+
+[dependencies]
+ratatui = { version = "0.30.2", default-features = false, features = ["std"] }
+rats-core = { path = "../rats-core", version = "0.1.0" }
+rats-input = { path = "../rats-input", version = "0.1.0" }
