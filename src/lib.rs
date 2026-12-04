@@ -1,5 +1,8 @@
 //! Atualização, desenho e mensagens independentes do backend.
 
+#[cfg(feature = "desktop-notifications")]
+pub mod desktop;
+
 use ratatui::{Frame, Terminal, backend::Backend};
 use rats_core::{Application, Update};
 use std::{
