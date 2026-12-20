@@ -50,3 +50,35 @@ executa o pedido e devolve `Paste` ou `ClipboardError` à aplicação.
 `View::raster_layers` devolve `RasterLayer`s em coordenadas de células.
 Backends com composição de pixels (rats-wgpu) desenham as camadas sobre a
 interface; backends de terminal podem ignorá-las.
+
+## Camadas raster
+
+Backends com composição de pixels, como o rats-wgpu, desenham as camadas
+devolvidas por `View::raster_layers` por cima da grade. Backends de terminal as
+ignoram; para imagens em células use o `Raster` do rats-widgets.
+
+- `RasterLayer::new(area, largura, altura, rgba)` cria uma camada que estica a
+  imagem sobre `area`.
+- `with_fit(Fit::Contain)` preserva a proporção com margens; `Fit::Cover`
+  preenche a área e recorta o excesso.
+- `with_placement(Placement { x, y, width, height })` posiciona a imagem em
+  células, inclusive acima ou à esquerda da tela, e reduz `area` à parte
+  visível. A `area` inicial funciona como viewport, então documentos roláveis
+  mostram só o trecho visível da imagem.
+
+```rust
+fn raster_layers(&self) -> Vec<RasterLayer> {
+    RasterLayer::new(self.viewport, w, h, self.pixels.clone())
+        .and_then(|layer| layer.with_placement(Placement { x: 2, y: self.top - self.scroll, width: 40, height: 12 }))
+        .map(|layer| layer.with_fit(Fit::Contain))
+        .into_iter()
+        .collect()
+}
+```
+
+O backend gráfico chama `Runtime::set_pixel_metrics` quando conhece o tamanho
+da célula ou quando ele muda (troca de monitor, escala HiDPI). A aplicação
+recebe `View::pixel_metrics_changed` e pode rasterizar SVG, fórmulas e
+diagramas na resolução final, com `PixelMetrics::pixels(colunas, linhas)`.
+`RasterLayer::project` calcula o retângulo visível e a região da textura; os
+backends usam esse cálculo em vez de repetir a geometria.

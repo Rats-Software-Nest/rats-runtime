@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- Camada raster: `Placement` (posição em células, aceita negativos para rolagem), `Fit` (`Fill`, `Contain`, `Cover`), `RasterLayer::{with_placement, with_fit, project, shares_pixels, same_layout}`, `Projection`, `PixelRect`, `PixelMetrics`, `Runtime::{set_pixel_metrics, pixel_metrics}` e `View::pixel_metrics_changed`. Acréscimos sem quebra: `RasterLayer::new` mantém o comportamento (esticar sobre `area`).
 - Etapa 2A: `Request`, `process::{supervise, Processes, ProcessExit}` com cancelamento, prazo e limpeza do grupo de processos; `Clipboard`, `ClipboardBackend` e `Runtime::service_clipboard`; `RasterLayer`; métodos padrão de `View` (`raster_layers`, `take_clipboard_request`, `allow_window_close`, `shutdown`); `Runtime::new_notifying`, `set_waker`, `request_window_close` e `draw_with`. As assinaturas de `Runtime::new` e `draw` não mudam.
 - Feature opcional `mermaid` (`mermaid::render`, `mermaid::png_layer`) com o `mmdc` instalado pelo usuário.
 - Feature opcional `desktop-notifications` (`desktop::notify`), desativada por padrão.
