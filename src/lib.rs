@@ -10,7 +10,8 @@
 //! - [`Clipboard`] e [`ClipboardBackend`] separam o pedido da aplicação do
 //!   clipboard físico, que fica no adaptador.
 //! - [`RasterLayer`] descreve imagens RGBA que backends com composição de
-//!   pixels desenham sobre a interface.
+//!   pixels desenham sobre a interface, com [`Placement`] rolável, [`Fit`] e
+//!   [`RasterLayer::project`]. [`PixelMetrics`] informa o tamanho da célula.
 //! - `mermaid` (feature `mermaid`) renderiza diagramas com o `mmdc` do usuário.
 //! - `desktop` (feature `desktop-notifications`) envia notificações nativas.
 
@@ -19,6 +20,8 @@ pub mod desktop;
 #[cfg(feature = "mermaid")]
 pub mod mermaid;
 pub mod process;
+mod raster;
+pub use raster::{Fit, PixelMetrics, PixelRect, Placement, Projection, RasterLayer};
 use ratatui::{Frame, Terminal, backend::Backend};
 use rats_core::{Application, Update};
 use std::{
@@ -65,51 +68,6 @@ pub trait ClipboardBackend {
     fn write(&mut self, text: &str) -> Result<(), String>;
 }
 
-/// Uma imagem RGBA em coordenadas de células, por cima da interface Ratatui.
-#[derive(Clone, Debug)]
-pub struct RasterLayer {
-    pub area: ratatui::layout::Rect,
-    width: u32,
-    height: u32,
-    rgba: Arc<[u8]>,
-}
-
-impl RasterLayer {
-    /// Cria uma camada com pixels RGBA8 em ordem de linhas.
-    ///
-    /// Retorna `None` se a área estiver vazia, se a imagem não tiver pixels ou se
-    /// `rgba` não tiver exatamente `width * height * 4` bytes.
-    pub fn new(
-        area: ratatui::layout::Rect,
-        width: u32,
-        height: u32,
-        rgba: Arc<[u8]>,
-    ) -> Option<Self> {
-        let size = (width as usize)
-            .checked_mul(height as usize)?
-            .checked_mul(4)?;
-        if area.is_empty() || size == 0 || rgba.len() != size {
-            return None;
-        }
-        Some(Self {
-            area,
-            width,
-            height,
-            rgba,
-        })
-    }
-
-    /// Largura e altura da imagem em pixels.
-    pub fn dimensions(&self) -> (u32, u32) {
-        (self.width, self.height)
-    }
-
-    /// Pixels RGBA8 compartilhados.
-    pub fn rgba(&self) -> &Arc<[u8]> {
-        &self.rgba
-    }
-}
-
 /// Uma aplicação com uma interface Ratatui compartilhada.
 pub trait View<M>: Application<Event = Event<M>> {
     /// Desenha o estado atual no quadro Ratatui.
@@ -118,6 +76,12 @@ pub trait View<M>: Application<Event = Event<M>> {
     /// Camadas opcionais para backends que oferecem composição de pixels.
     fn raster_layers(&self) -> Vec<RasterLayer> {
         Vec::new()
+    }
+
+    /// Recebe o tamanho da célula em pixels quando o backend o conhece ou ele
+    /// muda, por exemplo ao trocar de monitor. Backends de terminal não chamam.
+    fn pixel_metrics_changed(&mut self, metrics: PixelMetrics) {
+        let _ = metrics;
     }
 
     /// Pedido de clipboard pendente, consumido pelo backend após cada entrada.
@@ -202,6 +166,7 @@ pub struct Runtime<A: View<M>, M> {
     last_tick: Instant,
     dirty: bool,
     exiting: bool,
+    metrics: Option<PixelMetrics>,
 }
 
 impl<A: View<M>, M> Runtime<A, M> {
@@ -218,6 +183,7 @@ impl<A: View<M>, M> Runtime<A, M> {
                 last_tick: Instant::now(),
                 dirty: true,
                 exiting: false,
+                metrics: None,
             },
             sender,
         )
@@ -284,6 +250,22 @@ impl<A: View<M>, M> Runtime<A, M> {
     /// Camadas RGBA da aplicação para backends com composição de pixels.
     pub fn raster_layers(&self) -> Vec<RasterLayer> {
         self.app.raster_layers()
+    }
+
+    /// Registra as métricas de pixel do backend gráfico. Se mudaram, avisa a
+    /// aplicação com [`View::pixel_metrics_changed`] e pede redesenho.
+    pub fn set_pixel_metrics(&mut self, metrics: PixelMetrics) {
+        if self.exiting || self.metrics == Some(metrics) {
+            return;
+        }
+        self.metrics = Some(metrics);
+        self.app.pixel_metrics_changed(metrics);
+        self.dirty = true;
+    }
+
+    /// Últimas métricas de pixel informadas, ou `None` em backends de terminal.
+    pub fn pixel_metrics(&self) -> Option<PixelMetrics> {
+        self.metrics
     }
 
     /// Informa a aplicação do pedido de fechamento e aplica sua política.
@@ -443,6 +425,7 @@ mod tests {
         draws: std::cell::Cell<usize>,
         shutdowns: usize,
         clipboard: Option<Clipboard>,
+        metrics: Vec<PixelMetrics>,
     }
     impl Application for Probe {
         type Event = Event<u8>;
@@ -477,6 +460,9 @@ mod tests {
         }
         fn take_clipboard_request(&mut self) -> Option<Clipboard> {
             self.clipboard.take()
+        }
+        fn pixel_metrics_changed(&mut self, metrics: PixelMetrics) {
+            self.metrics.push(metrics);
         }
         fn shutdown(&mut self) {
             self.shutdowns += 1;
@@ -667,6 +653,35 @@ mod tests {
             ]
         );
         assert_eq!(clipboard.text, "rats");
+    }
+
+    #[test]
+    fn pixel_metrics_reach_the_view_only_when_they_change() {
+        let (mut runtime, _sender) = probe(1);
+        assert_eq!(runtime.pixel_metrics(), None);
+        let metrics = PixelMetrics {
+            cell_width: 8,
+            cell_height: 16,
+            scale_factor: 1.0,
+        };
+        let mut terminal = Terminal::new(TestBackend::new(2, 1)).unwrap();
+        runtime.draw(&mut terminal).unwrap();
+        runtime.set_pixel_metrics(metrics);
+        assert!(runtime.needs_draw());
+        runtime.draw(&mut terminal).unwrap();
+        runtime.set_pixel_metrics(metrics);
+        assert!(!runtime.needs_draw());
+        let hidpi = PixelMetrics {
+            cell_width: 16,
+            cell_height: 32,
+            scale_factor: 2.0,
+        };
+        runtime.set_pixel_metrics(hidpi);
+        assert_eq!(runtime.app.metrics, [metrics, hidpi]);
+        assert_eq!(runtime.pixel_metrics(), Some(hidpi));
+        runtime.stop();
+        runtime.set_pixel_metrics(metrics);
+        assert_eq!(runtime.app.metrics.len(), 2);
     }
 
     #[test]
