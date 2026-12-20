@@ -13,6 +13,8 @@
 //!   pixels desenham sobre a interface.
 //! - `mermaid` (feature `mermaid`) renderiza diagramas com o `mmdc` do usuário.
 
+#[cfg(feature = "mermaid")]
+pub mod mermaid;
 pub mod process;
 use ratatui::{Frame, Terminal, backend::Backend};
 use rats_core::{Application, Update};
