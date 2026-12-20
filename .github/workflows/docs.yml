@@ -1,7 +1,6 @@
 name: Documentação
+# Publicação no GitHub Pages. A validação dos PRs fica no job `docs` do ci.yml.
 on:
-  pull_request:
-    branches: [develop, main]
   push:
     branches: [develop, main]
   release:
@@ -12,24 +11,12 @@ permissions:
   contents: read
 
 jobs:
-  docs:
+  build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
           path: rats-runtime
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: Rats-Software-Nest/rats-core
-          ref: 94bf7655a67a9447ab08fd4b23e8ec194d745900
-          path: rats-core
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: Rats-Software-Nest/rats-input
-          ref: db298a7fa926f7b51a4c9b224dcb2515fe10fa3b
-          path: rats-input
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -46,8 +33,8 @@ jobs:
           name: documentation
           path: rats-runtime/docs/_build/html/
   pages:
-    needs: docs
-    if: github.event_name != 'pull_request' && vars.RATS_DOCS_PAGES == 'enabled'
+    needs: build
+    if: vars.RATS_DOCS_PAGES == 'enabled'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -65,18 +52,6 @@ jobs:
           ref: develop
           fetch-depth: 0
           path: rats-runtime
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: Rats-Software-Nest/rats-core
-          ref: 94bf7655a67a9447ab08fd4b23e8ec194d745900
-          path: rats-core
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: Rats-Software-Nest/rats-input
-          ref: db298a7fa926f7b51a4c9b224dcb2515fe10fa3b
-          path: rats-input
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:

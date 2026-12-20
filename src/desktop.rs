@@ -38,3 +38,14 @@ pub fn notify(
         .into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// Envia uma notificação real. Requer uma sessão com serviço de
+    /// notificações; rode com `cargo test --features desktop-notifications -- --ignored`.
+    #[test]
+    #[ignore = "requer serviço de notificações da sessão"]
+    fn sends_a_real_notification() {
+        super::notify("rats-runtime", "rats-runtime", "Teste de notificação", None).unwrap();
+    }
+}

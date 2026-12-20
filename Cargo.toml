@@ -9,10 +9,16 @@ publish = false
 
 [dependencies]
 ratatui = { version = "0.30.2", default-features = false, features = ["std"] }
-rats-core = { path = "../rats-core", version = "0.1.0" }
-rats-input = { path = "../rats-input", version = "0.1.0" }
+rats-core = { git = "https://github.com/Rats-Software-Nest/rats-core", rev = "94bf7655a67a9447ab08fd4b23e8ec194d745900", version = "0.1.0" }
+rats-input = { git = "https://github.com/Rats-Software-Nest/rats-input", tag = "v0.1.1", version = "0.1.1" }
+tempfile = { version = "3", optional = true }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 
 [features]
+default = []
+# Renderização opcional de diagramas Mermaid com o `mmdc` instalado pelo usuário.
+mermaid = ["dep:tempfile", "dep:image"]
+# Notificações nativas (D-Bus no Linux, serviços do macOS e do Windows).
 desktop-notifications = ["dep:notify-rust"]
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]

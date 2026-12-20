@@ -2,17 +2,28 @@
 
 Despacho de entrada, redesenho sob demanda, ticks, fila limitada de mensagens e encerramento. Produtores de tarefas podem usar `try_send`. O runtime funciona com qualquer `Backend` do Ratatui.
 
-## Notificações desktop
+## APIs
 
-Habilite a feature Cargo `desktop-notifications`, desativada por padrão, para usar `rats_runtime::desktop::notify(app, title, body, icon)`. Em Linux, a função usa o serviço de notificações do D-Bus da sessão. Também usa os serviços nativos de macOS e Windows.
+- `Request`: cancela pedidos e rejeita respostas antigas.
+- `process`: supervisão de processos com cancelamento, prazo e limpeza do grupo.
+- `Clipboard` e `ClipboardBackend`: o clipboard físico fica no adaptador.
+- `RasterLayer`: imagens RGBA para backends com composição de pixels.
+- `mermaid` (feature opcional): diagramas com o `mmdc` instalado pelo usuário.
+- `desktop` (feature opcional `desktop-notifications`): notificações nativas.
 
-A chamada pode bloquear. Execute-a em uma tarefa de fundo, fora do laço de eventos e do desenho. Trate o `Result` para receber falhas do serviço. Em outros sistemas operacionais, a função retorna um erro com `std::io::ErrorKind::Unsupported`.
+A documentação completa fica em `docs/` (Sphinx + MyST) e no Rustdoc.
 
 ## Desenvolvimento
 
-Requer Rust 1.92 ou posterior. Em um checkout integrado, mantenha os repositórios irmãos no mesmo diretório. Este crate usa `rats-core`, `rats-input`.
+Requer Rust 1.92 ou posterior. As dependências rats vêm do GitHub por `git`, fixadas em tag de release ou em `rev` da `main`, então o crate compila isolado e também como dependência Git de outros projetos. Todos os consumidores devem usar a mesma referência para cada biblioteca, senão o Cargo trata as cópias como crates diferentes. Este crate usa `rats-core`, `rats-input`.
 
 ```sh
 cargo test --locked
 cargo doc --locked --no-deps
+```
+
+Para validar contra um checkout local de uma irmã, use um patch temporário, sem commitá-lo:
+
+```sh
+cargo test --config 'patch."https://github.com/Rats-Software-Nest/rats-core".rats-core.path="../rats-core"'
 ```
