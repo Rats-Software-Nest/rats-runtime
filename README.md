@@ -9,6 +9,7 @@ Despacho de entrada, redesenho sob demanda, ticks, fila limitada de mensagens e 
 - `Clipboard` e `ClipboardBackend`: o clipboard físico fica no adaptador.
 - `RasterLayer`: imagens RGBA para backends com composição de pixels.
 - `mermaid` (feature opcional): diagramas com o `mmdc` instalado pelo usuário.
+- `desktop` (feature opcional `desktop-notifications`): notificações nativas.
 
 A documentação completa fica em `docs/` (Sphinx + MyST) e no Rustdoc.
 

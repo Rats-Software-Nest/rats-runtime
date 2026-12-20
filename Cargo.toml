@@ -18,6 +18,11 @@ image = { version = "0.25", default-features = false, features = ["png"], option
 default = []
 # Renderização opcional de diagramas Mermaid com o `mmdc` instalado pelo usuário.
 mermaid = ["dep:tempfile", "dep:image"]
+# Notificações nativas (D-Bus no Linux, serviços do macOS e do Windows).
+desktop-notifications = ["dep:notify-rust"]
+
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+notify-rust = { version = "4.18", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

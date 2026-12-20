@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for features in "" "--no-default-features" "--features mermaid" "--all-features"; do
+          for features in "" "--no-default-features" "--features mermaid" "--features desktop-notifications" "--all-features"; do
             echo "::group::cargo ${features:-padrão}"
             cargo +stable check --locked --jobs 5 $features
             cargo +stable clippy --locked --jobs 5 --all-targets $features -- -D warnings

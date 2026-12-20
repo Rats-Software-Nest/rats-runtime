@@ -1,13 +1,13 @@
 # Contribuição e validação
 
 Envie mudanças por PR para `develop`. O CI roda formatação, e para cada
-combinação de features (padrão, `--no-default-features`, `--features mermaid`
-e `--all-features`) build, Clippy e testes com o lockfile, em Linux, macOS e
+combinação de features (padrão, `--no-default-features`, `--features mermaid`,
+`--features desktop-notifications` e `--all-features`) build, Clippy e testes com o lockfile, em Linux, macOS e
 Windows. O job `docs` valida Rustdoc e Sphinx sem avisos.
 
 ```sh
 cargo fmt --check
-for f in "" --no-default-features "--features mermaid" --all-features; do
+for f in "" --no-default-features "--features mermaid" "--features desktop-notifications" --all-features; do
   cargo clippy --locked --all-targets --jobs 5 $f -- -D warnings
   cargo test --locked --jobs 5 $f
 done

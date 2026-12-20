@@ -4,6 +4,7 @@
 
 - Etapa 2A: `Request`, `process::{supervise, Processes, ProcessExit}` com cancelamento, prazo e limpeza do grupo de processos; `Clipboard`, `ClipboardBackend` e `Runtime::service_clipboard`; `RasterLayer`; métodos padrão de `View` (`raster_layers`, `take_clipboard_request`, `allow_window_close`, `shutdown`); `Runtime::new_notifying`, `set_waker`, `request_window_close` e `draw_with`. As assinaturas de `Runtime::new` e `draw` não mudam.
 - Feature opcional `mermaid` (`mermaid::render`, `mermaid::png_layer`) com o `mmdc` instalado pelo usuário.
+- Feature opcional `desktop-notifications` (`desktop::notify`), desativada por padrão.
 - Documentação Sphinx + MyST em `docs/` e CI com as combinações de features.
 - Dependências rats (rats-core, rats-input) trocadas de `path = "../…"` por `git` com tag ou `rev` fixo, para o crate resolver como dependência Git. O CI deixa de clonar as irmãs lado a lado.
 

@@ -3,12 +3,22 @@
 | Feature | Padrão | Dependências | Uso |
 |---|---|---|---|
 | `mermaid` | não | `image` (PNG), `tempfile` | Renderiza diagramas com o `mmdc` instalado pelo usuário. Habilitada no build padrão com janela do rats-chatgpt. |
+| `desktop-notifications` | não | `notify-rust` | `desktop::notify(app, título, corpo, ícone)` com o serviço do sistema. Valida a configuração opcional `notificacoes` do rats-chatgpt. |
 
 O build sem features (`--no-default-features`) contém o ciclo, `Request`,
 `process`, clipboard e camadas, sem dependências além de `ratatui`, `rats-core`,
 `rats-input` e, no Unix, `libc`.
 
-A feature `desktop-notifications` é entregue em PR próprio.
+## Notificações desktop
+
+`desktop::notify` usa o serviço de notificações do D-Bus da sessão no Linux e
+os serviços nativos do macOS e do Windows. A chamada pode bloquear: execute-a
+numa tarefa de fundo, fora do laço de eventos e do desenho, e trate o `Result`.
+Em outros sistemas retorna um erro com `std::io::ErrorKind::Unsupported`.
+
+O teste com notificação real é ignorado por padrão; rode
+`cargo test --features desktop-notifications -- --ignored` numa sessão Linux
+com D-Bus e servidor de notificações.
 
 ## Mermaid
 

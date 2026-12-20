@@ -12,7 +12,10 @@
 //! - [`RasterLayer`] descreve imagens RGBA que backends com composição de
 //!   pixels desenham sobre a interface.
 //! - `mermaid` (feature `mermaid`) renderiza diagramas com o `mmdc` do usuário.
+//! - `desktop` (feature `desktop-notifications`) envia notificações nativas.
 
+#[cfg(feature = "desktop-notifications")]
+pub mod desktop;
 #[cfg(feature = "mermaid")]
 pub mod mermaid;
 pub mod process;

@@ -13,3 +13,4 @@
 | `RasterLayer` | Imagem RGBA em coordenadas de células |
 | `process::{supervise, Processes, ProcessExit}` | Supervisão de processos |
 | `mermaid::{render, png_layer}` | Feature `mermaid` |
+| `desktop::notify` | Feature `desktop-notifications` |
