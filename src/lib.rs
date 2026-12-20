@@ -135,10 +135,19 @@ type Wake = Arc<dyn Fn() + Send + Sync>;
 type WakeSlot = Arc<Mutex<Option<Wake>>>;
 
 /// Remetente que acorda o backend depois de enfileirar uma mensagem.
-#[derive(Clone)]
 pub struct NotifyingSender<M> {
     sender: SyncSender<M>,
     wake: WakeSlot,
+}
+
+// Manual para não exigir `M: Clone`, como faz `SyncSender`.
+impl<M> Clone for NotifyingSender<M> {
+    fn clone(&self) -> Self {
+        Self {
+            sender: self.sender.clone(),
+            wake: self.wake.clone(),
+        }
+    }
 }
 
 impl<M> NotifyingSender<M> {
@@ -561,6 +570,20 @@ mod tests {
         assert_eq!(wakes.load(Ordering::SeqCst), 1);
         runtime.advance(Instant::now());
         assert_eq!(runtime.app.messages, [1, 3]);
+    }
+
+    #[test]
+    fn notifying_sender_clones_without_clone_messages() {
+        struct Opaque;
+        fn clone_sender(sender: &NotifyingSender<Opaque>) -> NotifyingSender<Opaque> {
+            sender.clone()
+        }
+        let (sender, _) = mpsc::sync_channel(1);
+        let original = NotifyingSender {
+            sender,
+            wake: WakeSlot::default(),
+        };
+        let _ = clone_sender(&original);
     }
 
     #[test]

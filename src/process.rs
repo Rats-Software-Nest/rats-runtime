@@ -22,9 +22,13 @@ pub enum ProcessExit {
 /// Executa um comando com as configurações de entrada e saída escolhidas pelo chamador.
 ///
 /// O prazo conta a partir do spawn. No Unix, o filho lidera um grupo próprio:
-/// cancelamento e prazo encerram o grupo inteiro, e ao fim normal os descendentes
-/// que restarem no grupo também são encerrados. Em outras plataformas, apenas o
+/// cancelamento e prazo encerram o grupo inteiro. No Linux e no macOS, ao fim
+/// normal, os descendentes que restarem no grupo também são encerrados. Em outras plataformas, apenas o
 /// filho direto é encerrado.
+///
+/// No Unix o filho roda num grupo em segundo plano: configure `stdin` com
+/// `Stdio::null()` ou um arquivo. Um processo que tente ler o terminal recebe
+/// `SIGTTIN` e fica parado até o cancelamento ou o prazo.
 /// Use arquivos ou `Stdio::null` para saídas quando o chamador não vai drenar pipes.
 pub fn supervise(
     mut command: Command,
@@ -145,8 +149,10 @@ fn wait(
 struct ChildGuard(Child);
 
 impl ChildGuard {
-    /// Informa se o filho terminou sem recolhê-lo, para que o grupo ainda possa ser limpo.
-    #[cfg(target_os = "linux")]
+    /// Informa se o filho terminou sem recolhê-lo, para que o grupo ainda possa
+    /// ser limpo com segurança: enquanto o líder não é recolhido, o PID e o grupo
+    /// não podem ser reaproveitados.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     fn has_exited(&mut self) -> io::Result<bool> {
         let pid = libc::id_t::try_from(self.0.id()).map_err(io::Error::other)?;
         // SAFETY: `info` é zerado e válido para escrita; WNOWAIT mantém o filho sem recolher.
@@ -162,36 +168,41 @@ impl ChildGuard {
         if status == -1 {
             return Err(io::Error::last_os_error());
         }
-        // SAFETY: com WNOHANG, `si_pid` fica zero enquanto o filho não terminou.
-        Ok(unsafe { info.si_pid() } != 0)
+        // Com WNOHANG, o PID do siginfo fica zero enquanto o filho não terminou.
+        #[cfg(target_os = "linux")]
+        let exited = unsafe { info.si_pid() } != 0;
+        #[cfg(target_os = "macos")]
+        let exited = info.si_pid != 0;
+        Ok(exited)
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     fn has_exited(&mut self) -> io::Result<bool> {
         Ok(self.0.try_wait()?.is_some())
     }
 
-    /// Recolhe um filho que já terminou. No Unix, encerra antes os descendentes
-    /// que ficaram no grupo, para que nenhum subprocesso sobreviva ao pedido.
+    /// Recolhe um filho que já terminou. No Linux e no macOS, encerra antes os
+    /// descendentes que ficaram no grupo, para que nenhum subprocesso sobreviva
+    /// ao pedido.
     fn collect(&mut self) -> io::Result<ExitStatus> {
-        #[cfg(unix)]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         self.kill_group_remnants();
         self.0.wait()
     }
 
-    #[cfg(unix)]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     fn kill_group_remnants(&self) {
         let Ok(group) = i32::try_from(self.0.id()) else {
             return;
         };
-        // No Linux o líder ainda não foi recolhido, então o grupo não pode ter sido
-        // reaproveitado. Em outros Unix ele já foi recolhido por `try_wait`; o grupo
-        // continua reservado enquanto algum descendente existir. ESRCH é esperado
-        // quando não sobrou ninguém.
+        // O líder terminou mas ainda não foi recolhido, então o grupo não pode ter
+        // sido reaproveitado. ESRCH é esperado quando não sobrou ninguém.
         unsafe {
             libc::kill(-group, libc::SIGKILL);
         }
     }
+
+    /// Encerra o filho (no Unix, o grupo inteiro) e o recolhe.
     fn terminate(&mut self) -> io::Result<()> {
         if let Err(error) = self.kill()
             && self.0.try_wait()?.is_none()
@@ -204,7 +215,7 @@ impl ChildGuard {
     #[cfg(unix)]
     fn kill(&mut self) -> io::Result<()> {
         let group = i32::try_from(self.0.id()).map_err(io::Error::other)?;
-        // The child was created as its own group leader and has not been reaped.
+        // O filho foi criado como líder do próprio grupo e ainda não foi recolhido.
         let status = unsafe { libc::kill(-group, libc::SIGKILL) };
         if status == 0 {
             return Ok(());
@@ -275,7 +286,7 @@ mod tests {
         assert!(path.exists(), "{} não apareceu", path.display());
     }
 
-    #[cfg(unix)]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn normal_exit_stops_leftover_descendants() {
         use std::sync::mpsc;

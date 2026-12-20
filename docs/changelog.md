@@ -4,7 +4,7 @@
 
 - `Request` cancela pedidos e rejeita respostas antigas.
 - `process::{supervise, Processes, ProcessExit}`: supervisão com cancelamento,
-  prazo e limpeza do grupo de processos, inclusive ao fim normal no Unix.
+  prazo e limpeza do grupo de processos, inclusive ao fim normal no Linux e no macOS.
 - `Clipboard`, `ClipboardBackend` e `Runtime::service_clipboard`.
 - `RasterLayer` e `View::raster_layers`; `View::allow_window_close`,
   `View::shutdown`, `Runtime::request_window_close`, `new_notifying`,
